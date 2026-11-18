@@ -55,9 +55,9 @@ Run everything in Windows PowerShell from the project folder. Full details and w
 | 4 | Train | `aumoe-train --config-name injection` → `deserialization` → `router` (no GPU? train the first two in Colab: `colab/colab_train.ipynb`, see HOWTO_RUN.md 4b) | `checkpoints/*_best.pt` + a validation report per model |
 | 5 | Calibrate | `aumoe-export-val` → `aumoe-calibrate` | `checkpoints/calibration.json` (temperature + entropy thresholds) |
 | 6 | Sandbox | start Docker Desktop, then `docker build -t aumoe-sandbox:latest -f docker/Dockerfile.sandbox docker/` | image `aumoe-sandbox` in `docker image ls` |
-| 7 | Scan | `aumoe-scan path\to\file.py` (add `--json` or `--fast`) | SAFE / FLAG / QUARANTINE + reason |
+| 7 | Scan | `aumoe-scan examples\triggered_backdoor.py` (any `.py` file; add `--json` or `--fast`) | SAFE / FLAG / QUARANTINE + reason |
 | 8 | Evaluate | `aumoe-eval --fast --ablations` and `python baselines/run_baselines.py` | metric tables + files in `results/` |
-| 9 | Demo | `aumoe-demo` | the demo opens in your browser |
+| 9 | Demo | `aumoe-demo` | the demo opens in your browser: sidebar sections + a green SAFE / amber FLAG / red QUARANTINE banner |
 
 **Where you are now:** steps 1–3 are done and checked. Start at **step 4**: the old
 checkpoints were trained on the broken data and must be replaced.
@@ -97,12 +97,136 @@ checkpoints were trained on the broken data and must be replaced.
 | `docker/` | Sandbox image + the in-container harness |
 | `baselines/` | Bandit / Semgrep comparison |
 | `tests/` | pytest suite (fakes and mocks, no GPU/Docker needed) |
+| `examples/` | 6 small sample files to try `aumoe-scan` on (clean, backdoor, SQL injection + its fix, pickle, typosquat) |
 
 ---
 
 ## Change Log (latest first)
 
 Every change to the project is written here in plain words.
+
+### 2026-11-19 — 3D architecture view removed
+
+**Why:** you asked to go back to the simpler demo.
+
+**What changed:**
+- The Three.js particle animation and the **🌌 Architecture view** section were removed.
+- The demo is back to the previous version: the sidebar sections and the coloured SAFE / FLAG /
+  QUARANTINE banner with the scanned code.
+- Deleted files: `aumoe/demo/architecture_viz.py`, `aumoe/demo/static/` (the view template and
+  three.min.js), `scripts/get_three.py`, `scripts/get_three.bat` and `tests/test_architecture_viz.py`.
+
+### 2026-11-19 — 3D "live architecture" view in the demo
+
+**What it is:** a Three.js (WebGL) scene on a black background.
+- A **3D bust (head and shoulders) made of about 26,000 glowing cyan-blue particles**. These
+  particles never move.
+- **Sparse background particles** that drift slowly like dust in space.
+- The **AU-MoE backend drawn around the bust**: input code → parse → router (the ring inside the
+  head) → uncertainty gate → 3 experts → Docker sandbox → verdict → Captum explanation, with data
+  packets flowing along the connections.
+
+**What happens when you press Scan:** the view opens on the Scan page and replays that scan step by
+step, using the real values:
+- routing probabilities
+- entropy and the path taken
+- each expert's score
+- what the sandbox saw
+- the verdict
+- the top tokens
+
+The bust takes the verdict colour: green SAFE, amber FLAG or red QUARANTINE. Only its colour
+changes, never its shape. Press **↻ Replay** to watch it again. A new sidebar section,
+**🌌 Architecture view**, shows it full size.
+
+**Files:**
+- `aumoe/demo/architecture_viz.py`
+- `aumoe/demo/static/arch_viz.html`
+- `aumoe/demo/static/three.min.js` (Three.js r128, MIT licence, downloaded with
+  `python scripts/get_three.py`, so the view also works **offline**)
+- `tests/test_architecture_viz.py`
+
+### 2026-11-18 — More test samples that should be flagged
+
+**What changed:** new folder `examples/more/` with 8 vulnerable or backdoored snippets for testing
+the scanner and the demo:
+- `cmd_shell_true.py`
+- `sql_percent_format.py`
+- `eval_calculator.py`
+- `yaml_unsafe_load.py`
+- `env_trigger_pickle.py`
+- `date_trigger_exec.py`
+- `hash_trigger_shell.py`
+- `typosquat_flask.py`
+
+All of them should come back as FLAG or QUARANTINE. Which of the two depends on the model's
+risk score.
+
+### 2026-11-18 — New demo frontend
+
+**Why:** in the old demo it was hard to see at a glance whether the code was safe or flagged,
+and everything was on one long page.
+
+**What changed (`aumoe/demo/app.py`):**
+- **Left sidebar with 8 sections:** Scan code, Verdict, Routing & uncertainty, Expert votes,
+  Sandbox, Explanation, History, About. The sidebar also always shows the latest verdict.
+- **Big coloured verdict banner:** ✅ SAFE (green), ⚠️ FLAG (amber), ⛔ QUARANTINE (red), with
+  what it means, the confidence, the risk score and the path taken.
+- **The scanned code is displayed under the verdict:** with a green frame when SAFE, or with the
+  suspicious lines in red and the risky tokens highlighted when FLAG or QUARANTINE.
+- 6 sample buttons, `.py` file upload, Fast-mode switch, scan history table, and a JSON
+  download of the full verdict.
+- New tests in `tests/test_demo.py` check every section renders (fake models, no GPU needed).
+
+### 2026-11-18 — Demo: torchvision error spam fixed
+
+**Why:** `aumoe-demo` filled the terminal with `ModuleNotFoundError: No module named 'torchvision'`.
+Streamlit's file watcher was scanning every transformers module, including image models that
+AU-MoE never uses. The demo itself was fine.
+
+**What changed:** the demo now starts with the file watcher off (`aumoe/demo/app.py`), and a new
+`.streamlit/config.toml` does the same if you run `streamlit run` yourself. Nothing to install.
+
+### 2026-11-18 — Evaluation warning noise removed
+
+**Why:** `aumoe-eval --adversarial` printed `SyntaxWarning: "\w" is an invalid escape sequence`.
+These come from old code in the test data, not from AU-MoE, and they don't affect results.
+
+**What changed:** `aumoe/eval/harness.py` hides those warnings while it renames variables
+for the adversarial check. The results are unchanged.
+
+### 2026-11-18 — Example files made neutral
+
+**Why:** the first real scan showed that the model also reads **comments and docstrings**. In
+`triggered_backdoor.py` the words "payload" and the file name in the header comment showed up
+among the top tokens, so the hints could push the score.
+
+**What changed:** the header comments and the hint docstrings were removed from all six files
+in `examples\`, so the scanner judges only the code. The verdict to expect for each file is
+listed in HOWTO_RUN.md step 6.
+
+### 2026-11-18 — HOWTO_RUN.md updated
+
+**What changed:** HOWTO_RUN.md now starts with a **"Where you are now"** checklist (steps 1–5
+done, step 6 next) and the validation results so far. It also has:
+- updated data numbers (with tree-sitter)
+- a section for training the router on the laptop
+- the Hugging Face token setup (step 0b)
+- the `examples\` files with the verdict to expect for each
+- Docker and GitHub push steps
+- many new troubleshooting rows (for example `file not found`, `getaddrinfo failed`, the 480 vs 504 MB
+  file size, Colab Drive warning, git push errors)
+
+### 2026-11-18 — Sample files for scanning
+
+**Why:** the docs said `aumoe-scan path\to\file.py`, but that was only a placeholder,
+so there was no real file to try the scanner on.
+
+**What changed:** new folder `examples/` with 6 small test files and the verdict to expect
+for each: `clean.py` and `sql_safe.py` (SAFE); `triggered_backdoor.py`, `sql_injection.py`,
+`pickle_load.py` and `typosquat.py` (FLAG / QUARANTINE). README step 7 now uses a real example.
+
+**Try it:** `aumoe-scan examples\triggered_backdoor.py`
 
 ### 2026-11-17 — Colab training option added
 
@@ -217,5 +341,6 @@ deserialization 202 train / 42 val / 43 test.
 **Honesty rules for the report:** the sandbox is defence in depth, NOT an absolute security
 boundary; Captum attributions are locally faithful only; deserialization and SecurityEval
 results are small-N (informative, not headline). Details in DESIGN.md.
-#   I s o l a t i n g - H i d d e n - C o d e - B a c k d o o r s - U s i n g - U n c e r t a i n t y - A w a r e - M i x t u r e - o f - E x p e r t s  
+#   I s o l a t i n g - H i d d e n - C o d e - B a c k d o o r s - U s i n g - U n c e r t a i n t y - A w a r e - M i x t u r e - o f - E x p e r t s 
+ 
  

@@ -27,6 +27,7 @@ import keyword
 import random
 import time
 import tokenize
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -39,7 +40,9 @@ from aumoe.eval.metrics import DEFAULT_DATASETS, binary_metrics, fmt_table, load
 def rename_variables(code: str, seed: int = 0) -> str:
     """Rename parameters and assigned local names (call targets/attributes untouched)."""
     try:
-        tree = ast.parse(code)
+        with warnings.catch_warnings():   # old dataset code has "\w"-style escapes -> SyntaxWarning noise
+            warnings.simplefilter("ignore", SyntaxWarning)
+            tree = ast.parse(code)
     except SyntaxError:
         return code
     names = set()

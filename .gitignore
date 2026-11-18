@@ -1,0 +1,13 @@
+.venv/
+data/
+checkpoints/
+__pycache__/
+*.pyc
+wandb/
+*.egg-info/
+outputs/
+results/
+.pytest_cache/
+.ruff_cache/
+_src_snapshot.tgz
+colab/aumoe_colab_upload.zip

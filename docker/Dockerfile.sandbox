@@ -1,0 +1,23 @@
+# docker/Dockerfile.sandbox - minimal image that runs one untrusted Python snippet.
+# Build (from repo root):
+#   docker build -t aumoe-sandbox:latest -f docker/Dockerfile.sandbox docker/
+#
+# The sandbox is defence in depth, NOT an absolute security boundary.
+# Runtime hardening comes from the docker run flags in configs/default.yaml
+# (--network=none --read-only --cap-drop=ALL --pids-limit=64 --memory=256m --cpus=0.5
+#  --security-opt=no-new-privileges --user=nobody) plus Docker's default seccomp profile.
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONNOUSERSITE=1
+
+# No compilers, no package manager caches; just the entry script.
+RUN rm -rf /var/lib/apt/lists/* /root/.cache
+COPY sandbox_entry.py /opt/aumoe/sandbox_entry.py
+RUN chmod 0444 /opt/aumoe/sandbox_entry.py
+
+USER nobody
+WORKDIR /tmp
+# The snippet arrives on stdin; behaviour is reported as AUMOE_EVENT lines on stderr.
+ENTRYPOINT ["python", "-I", "/opt/aumoe/sandbox_entry.py"]

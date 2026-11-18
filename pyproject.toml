@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=61.0.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aumoe"
+version = "0.1.0"
+description = "Isolating Hidden Code Backdoors Using Uncertainty-Aware Mixture of Experts"
+readme = "README.md"
+requires-python = ">=3.10"  # tested on 3.14.0 (tree-sitter 0.26 wheels)
+dependencies = [
+    "torch>=2.6",
+    "transformers",
+    "tree-sitter",
+    "tree-sitter-python",
+    "networkx",
+    "libcst",
+    "captum",
+    "hydra-core",
+    "omegaconf",
+    "streamlit",
+    "bandit",
+    "numpy",
+    "scikit-learn",
+    "python-Levenshtein",
+    "pandas"
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "black",
+    "ruff"
+]
+
+[project.scripts]
+aumoe-scan = "aumoe.pipeline.cli:main"
+aumoe-train = "aumoe.experts.train:main"
+aumoe-eval = "aumoe.eval.harness:main"
+aumoe-demo = "aumoe.demo.app:main"
+aumoe-calibrate = "aumoe.uncertainty.calibrate:main"
+aumoe-export-val = "aumoe.uncertainty.export_val:main"
+
+[tool.setuptools.packages.find]
+include = ["aumoe*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

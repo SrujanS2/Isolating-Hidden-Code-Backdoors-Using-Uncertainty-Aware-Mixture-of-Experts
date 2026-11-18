@@ -1,0 +1,74 @@
+defaults:
+  - _self_
+
+model:
+  name: "microsoft/unixcoder-base"
+  max_len: 512
+
+router:
+  top_k: 2
+  lb_loss_weight: 0.01
+  noise: 0.1
+  hidden_dim: 768
+  epochs: 20                      # router head trains on frozen features: cheap
+
+experts:
+  enabled_routes:
+    - injection
+    - deserialization
+    - dependency
+  head_dim: 256
+  dropout: 0.2
+  levenshtein_threshold: 2
+  # typosquat check only for names at least this long (short names collide too easily)
+  min_typosquat_len: 4
+  # the rule-based dependency expert costs microseconds, so it runs on every path
+  always_run_dependency: true
+
+uncertainty:
+  mc_dropout_n: 20
+  entropy_low_threshold: 0.3      # fallback if checkpoints/calibration.json is missing
+  entropy_high_threshold: 0.7     # fallback if checkpoints/calibration.json is missing
+  entropy_low_quantile: 0.25
+  entropy_high_quantile: 0.75
+  temperature: 1.0                # fallback if checkpoints/calibration.json is missing
+  target_ece: 0.05
+
+verdict:
+  flag_threshold: 0.5             # calibrated P(vulnerable) >= this -> FLAG
+  quarantine_threshold: 0.85      # calibrated P(vulnerable) >= this -> QUARANTINE
+
+sandbox:
+  enabled: true
+  image: "aumoe-sandbox:latest"
+  timeout_seconds: 5
+  flags:
+    - "--network=none"
+    - "--read-only"
+    - "--cap-drop=ALL"
+    - "--pids-limit=64"
+    - "--memory=256m"
+    - "--cpus=0.5"
+    - "--security-opt=no-new-privileges"
+    - "--user=nobody"
+
+xai:
+  enabled: true
+  n_steps: 32                     # Integrated Gradients interpolation steps
+  top_k_tokens: 10
+
+paths:
+  data_raw: "data/raw"
+  data_processed: "data/processed"
+  checkpoints: "checkpoints"
+  calibration: "checkpoints/calibration.json"
+  validation_predictions: "checkpoints/validation_predictions.npz"
+  pypi_allowlist: "data/raw/pypi/top-pypi-packages.min.json"
+  results: "results"
+
+training:
+  lr: 2e-5
+  epochs: 5
+  batch_size: 16
+  seed: 42
+  limit: 0                        # >0 = use only N rows per split (smoke tests)

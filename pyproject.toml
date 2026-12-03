@@ -7,6 +7,8 @@ name = "aumoe"
 version = "0.1.0"
 description = "Isolating Hidden Code Backdoors Using Uncertainty-Aware Mixture of Experts"
 readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Srujankumar M Singannavar" }]
 requires-python = ">=3.10"  # tested on 3.14.0 (tree-sitter 0.26 wheels)
 dependencies = [
     "torch>=2.6",
